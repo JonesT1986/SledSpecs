@@ -812,7 +812,7 @@ def money(m):
     return f'<span class="mprice">{sym}{e(amt)}{when}</span>'
 
 
-FIT_SUMMARY = re.compile(r"\bmaker\b|\bper the\b|listed on|\(part #|summari[sz]ed|checked 20\d\d", re.I)
+FIT_SUMMARY = re.compile(r"\bmaker\b|\bper the\b|listed on|summari[sz]ed|checked 20\d\d", re.I)
 
 
 def fit_html(m):
