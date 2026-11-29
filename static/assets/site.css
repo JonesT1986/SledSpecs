@@ -313,3 +313,12 @@ table{border-collapse:collapse;width:100%}
 .yearlist a:hover{background:#0a1f32;color:#fff !important}
 .yearlist li[aria-current]{background:#0a1f32}
 .yearlist li[aria-current] b{color:#fff !important}
+/* My Garage */
+.garagebtn{margin:0 12px 0 0}
+.garagebtn[aria-pressed="true"]{border-color:var(--orange);color:var(--orange-ink)}
+.cards.garage li{position:relative}
+.gremove{position:absolute;top:8px;right:8px;font:600 .78rem var(--body);background:none;border:1px solid currentColor;border-radius:4px;padding:2px 8px;color:var(--slate);cursor:pointer}
+.gremove:hover{color:var(--orange-ink)}
+.cards.garage a{padding-right:76px}
+.installbox{max-width:72ch}
+@media (display-mode: standalone){.mast{padding-top:env(safe-area-inset-top)}}

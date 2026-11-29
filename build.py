@@ -20,6 +20,7 @@ def _ver(f):
     try: return _h.md5(open(f,"rb").read()).hexdigest()[:10]
     except OSError: return TODAY
 CSS_V, JS_V, SR_V = _ver("static/assets/site.css"), _ver("static/assets/app.js"), _ver("static/assets/search.js")
+GJ_V = _ver("static/assets/garage.js")
 
 BRANDS = ["Ski-Doo", "Polaris", "Arctic Cat", "Yamaha"]
 TYPES = ["Mountain", "Trail", "Crossover", "Utility", "Vintage"]
@@ -314,7 +315,7 @@ def page(path, title, desc, body, *, jsonld=None, noindex=False, active=None, he
         f'<a href="{u}"{" aria-current=page" if active == k else ""}>{t}</a>'
         for k, u, t in [("brands", "/snowmobiles/", "Brands"), ("belts", "/belt-finder/", "Belt finder"),
                         ("compare", "/compare/", "Compare"), ("news", "/news/", "News"),
-                        ("about", "/about/", "About the data")])
+                        ("about", "/about/", "About the data"), ("garage", "/garage/", "My Garage")])
     robots = "noindex, follow" if noindex else "index, follow, max-image-preview:large"
     return f"""<!doctype html>
 <html lang="en">
@@ -335,7 +336,11 @@ def page(path, title, desc, body, *, jsonld=None, noindex=False, active=None, he
 <meta name="theme-color" content="#0a1f32">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon-32.png">
-<link rel="apple-touch-icon" href="/assets/icon-192.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SledSpecs">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -384,6 +389,7 @@ def page(path, title, desc, body, *, jsonld=None, noindex=False, active=None, he
 </div>
 <script src="/assets/app.js?v={JS_V}" defer></script>
 <script src="/assets/search.js?v={SR_V}" defer></script>
+<script src="/assets/garage.js?v={GJ_V}" defer></script>
 </body>
 </html>
 """
@@ -539,6 +545,10 @@ def home(sleds):
     picks = random.Random(TODAY).sample(sleds, min(20, len(sleds)))
     cards = "".join(sled_card(s) for s in sorted(picks, key=lambda s: (-s["year"], s["brand"], s["model"])))
     body = news_box(load_news()) + f"""
+<section class="block" id="myGarage" hidden>
+  <div class="newshead"><h2>My Garage</h2><a class="btn ghost small" href="/garage/">See all saved sleds</a></div>
+  <ul class="cards"></ul>
+</section>
 <section class="block" id="catalogue">
   <div class="newshead"><h2>20 sleds from the catalogue</h2><button class="btn ghost small" type="button" id="reshuffle">Show 20 different sleds</button></div>
   <ul class="cards" id="sledCards">{cards}</ul>
@@ -802,13 +812,30 @@ def money(m):
     return f'<span class="mprice">{sym}{e(amt)}{when}</span>'
 
 
+FIT_SUMMARY = re.compile(r"\bmaker\b|\bper the\b|listed on|\(part #|summari[sz]ed|checked 20\d\d", re.I)
+
+
+def fit_html(m):
+    """Maker's own wording goes in quotes. A SledSpecs summary of the maker's fitment list is labelled as ours."""
+    who = e(m.get("maker", "The maker"))
+    out = ""
+    fs = (m.get("fitment_statement") or "").strip()
+    if fs and not FIT_SUMMARY.search(fs):
+        out += f'<p class="mfit"><b>{who} lists fitment as:</b> “{e(fs)}”</p>'
+    elif fs:
+        out += f'<p class="mfit"><b>Fitment (SledSpecs summary of {who}\'s fitment list):</b> {e(fs)}</p>'
+    if m.get("fitment_note"):
+        out += f'<p class="mfit"><b>SledSpecs note on fitment:</b> {e(m["fitment_note"])}</p>'
+    return out
+
+
 def mod_entry(m):
     claims = "".join(f"<li><span class=\"tag\">Maker claim</span> {e(c)}</li>" for c in m.get("claims") or [])
     reqs = "".join(f"<li>{e(r)}</li>" for r in m.get("requirements") or [])
     sku = f' <span class="msku">SKU {e(m["sku"])}</span>' if m.get("sku") else ""
     return (f'<li class="mod"><div class="mhead"><a href="{e(m["source_url"])}" rel="nofollow noopener" target="_blank">'
             f'{e(m.get("maker", ""))} {e(m.get("product_name", ""))}</a>{sku}{money(m)}</div>'
-            + (f'<p class="mfit"><b>{e(m.get("maker", "The maker"))} lists fitment as:</b> “{e(m["fitment_statement"])}”</p>' if m.get("fitment_statement") else "")
+            + fit_html(m)
             + (f'<ul class="mclaims">{claims}</ul>' if claims else "")
             + (f'<p class="mreqlabel">{e(m.get("maker", "The maker"))} says it also needs:</p><ul class="mreq">{reqs}</ul>' if reqs else "")
             + (f'<div class="mimpact"><b>What this does to your sled (SledSpecs note)</b><p>{e(m["impact_note"])}</p></div>' if m.get("impact_note") else "")
@@ -884,6 +911,9 @@ def model_page(s, sleds):
             if len(same_belt) > 8:
                 side += f'<p class="small"><a href="{belt_url(s["belt_pn"])}">See all {len(same_belt) + 1} sleds that use the {e(s["belt_pn"])}</a></p>'
         side += '<p class="small">Confirm the part number with your dealer before ordering.' + '</p></div>'
+    gdata = json.dumps({"url": s["url"], "year": s["year"], "brand": s["brand"], "model": s["model"],
+                        "engine": s.get("engine") or "", "track": s.get("track") or "", "belt": s.get("belt_pn") or ""})
+    s["_gbtn"] = f'<button class="btn ghost small garagebtn" type="button" data-garage="{e(gdata)}" aria-pressed="false">Save to My Garage</button>'
     side += f'<button class="btn go wide" type="button" data-compare="{s["key"]}" aria-pressed="false">Add to compare</button>'
     if VS.get(s["key"]):
         side += '<div class="rel"><h2>Compare with rivals</h2><ul>' + "".join(
@@ -930,7 +960,7 @@ def model_page(s, sleds):
     <p class="lede">{summary(s, nm)}</p>
     {press_note(s)}
     {note}
-    {'<p class="modjump"><a href="#mods">Mods for this sled</a></p>' if mods_section(s) else ''}
+    <p class="modjump">{s.get("_gbtn", "")}{' <a href="#mods">Mods for this sled</a>' if mods_section(s) else ''}</p>
   </header>
   <dl class="plate">{plate}</dl>
   {photo_block(s)}
@@ -1147,6 +1177,28 @@ def vs_index(pairs):
                 "Side-by-side factory spec comparisons of rival snowmobiles: horsepower, dry weight, track and drive belt.", body, jsonld=graph(ORG, c_ld), active="compare")
 
 
+def garage_page():
+    body = """<section class="block"><h1 class="h1">My Garage</h1>
+<p class="lede">Save your sleds here for one-tap access to their specs, belt and parts. Saved sleds also open without a signal. They're stored on this phone or computer only. No account needed.</p>
+<ul class="cards garage" id="garageList"></ul>
+<div id="garageEmpty"><p>No sleds saved yet. Open any sled's page and tap <b>Save to My Garage</b>.</p>
+<p><a class="btn go" href="/search/">Find your sled</a></p></div>
+</section>
+<section class="block installbox"><h2>Put SledSpecs on your home screen</h2>
+<p>SledSpecs works like an app: it opens full screen from your home screen, and your saved sleds work offline.</p>
+<p><button class="btn go" id="installBtn" type="button" hidden>Install SledSpecs</button></p>
+<p id="iosHint" hidden><b>On iPhone:</b> tap the Share button in Safari, then <b>Add to Home Screen</b>.</p>
+<p class="small"><b>On Android:</b> open the browser menu (⋮) and tap <b>Install app</b> or <b>Add to Home screen</b>.</p></section>"""
+    return page("/garage/", "My Garage | SledSpecs", "Your saved snowmobiles, with specs, belts and parts one tap away.", body,
+                noindex=True, active="garage")
+
+
+def offline_page():
+    body = """<section class="block"><h1 class="h1">You're offline</h1>
+<p class="lede">This page isn't saved on this device. Sleds in <a href="/garage/">My Garage</a> still open without a signal.</p></section>"""
+    return page("/offline/", "Offline | SledSpecs", "You're offline.", body, noindex=True)
+
+
 def search_page():
     body = """<section class="block"><h1 class="h1" id="srHead">Search snowmobile specs</h1>
 <form class="find srform" action="/search/" method="get" role="search">
@@ -1303,6 +1355,8 @@ def main():
     write("/compare/", compare_page())
     write("/news/", news_page(load_news())); urls.append(("/news/", TODAY))
     write("/search/", search_page())
+    write("/garage/", garage_page())
+    write("/offline/", offline_page())
     write("/about/", about_page(sleds, corrections))
     write("/404.html", notfound())
 
@@ -1314,9 +1368,15 @@ def main():
     write("/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
           "".join(f"<url><loc>{SITE}{u}</loc><lastmod>{d}</lastmod></url>\n" for u, d in urls) + "</urlset>\n")
     write("/robots.txt", f"User-agent: *\nAllow: /\nDisallow: /compare/\nDisallow: /search/\n\nSitemap: {SITE}/sitemap.xml\n")
-    write("/site.webmanifest", json.dumps({"name": "SledSpecs", "short_name": "SledSpecs", "start_url": "/",
-                                           "display": "browser", "background_color": "#f2f5f7", "theme_color": "#0a1f32",
-                                           "icons": [{"src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png"}]}))
+    write("/site.webmanifest", json.dumps({
+        "name": "SledSpecs", "short_name": "SledSpecs", "id": "/", "start_url": "/?source=app", "scope": "/",
+        "description": "Factory snowmobile specs, belts and parts for every sled.",
+        "display": "standalone", "background_color": "#0a1f32", "theme_color": "#0a1f32",
+        "icons": [{"src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png"},
+                  {"src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png"},
+                  {"src": "/assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
+        "shortcuts": [{"name": "My Garage", "url": "/garage/"}, {"name": "Search sleds", "url": "/search/"},
+                      {"name": "Belt finder", "url": "/belt-finder/"}]}))
     moves = [[s["old_url"], s["url"]] for s in sleds if s["old_url"] != s["url"]]
     moves += [[f"/vs/{a['key']}-vs-{c['key']}/", vs_url(a, c)] for a, c in pairs if f"/vs/{a['key']}-vs-{c['key']}/" != vs_url(a, c)]
     with open(os.path.join(ROOT, ".moves.json"), "w") as fh:  # old -> new addresses, merged into vercel.json by tools/redirects.py

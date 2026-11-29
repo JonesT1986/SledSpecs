@@ -17,6 +17,7 @@ Each file is a list of sled objects. Run `python3 scripts/mods_check.py` before 
         "currency": "USD",
         "price_checked": "2026-11-20",
         "fitment_statement": "Maker's own fitment wording, copied, not paraphrased",
+        "fitment_note": "Optional: your own summary or caveat about fitment",
         "claims": ["+8 hp (maker claim)", "-4 lb"],
         "requirements": ["91 octane", "Maker's tune"],
         "impact_note": "SledSpecs editorial: warranty, noise, fuel, supporting mods",
@@ -36,6 +37,9 @@ Rules
 - `category` must be one of: Clutch kits, Exhaust cans, Full exhaust / stage kits, Turbo kits, Big bore kits, Other.
 - Dates are YYYY-MM-DD. `price` needs `currency` and `price_checked`.
 - Only `category, maker, product_name, source_url, checked` are required. Leave out what the maker doesn't publish. Never fill gaps.
+- `fitment_statement` must be the maker's words only, copied verbatim. It renders in quotes as the maker's.
+  Any summary or explanation of your own (e.g. "maker fitment table also lists...") goes in the optional `fitment_note` field, which renders as a SledSpecs note.
+  Until fixed, statements that look like summaries are shown as "SledSpecs summary", not quoted.
 - Every figure renders as a maker claim. `impact_note` renders separately as the SledSpecs note.
 - A sled with no mods and no not_listed entries shows no Mods section.
 
