@@ -1187,7 +1187,11 @@ def garage_page():
 <section class="block installbox"><h2>Put SledSpecs on your home screen</h2>
 <p>SledSpecs works like an app: it opens full screen from your home screen, and your saved sleds work offline.</p>
 <p><button class="btn go" id="installBtn" type="button" hidden>Install SledSpecs</button></p>
-<p id="iosHint" hidden><b>On iPhone:</b> tap the Share button in Safari, then <b>Add to Home Screen</b>.</p>
+<div id="iosHint" class="ioshint" hidden><p><b>On iPhone or iPad:</b></p><ol>
+<li>Open sledspecs.com in <b>Safari</b> (in Chrome, use its Share button the same way).</li>
+<li>Tap the <b>Share</b> button: the square with an arrow pointing up.</li>
+<li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>
+<p>SledSpecs then opens from its own icon, full screen.</p></div>
 <p class="small"><b>On Android:</b> open the browser menu (⋮) and tap <b>Install app</b> or <b>Add to Home screen</b>.</p></section>"""
     return page("/garage/", "My Garage | SledSpecs", "Your saved snowmobiles, with specs, belts and parts one tap away.", body,
                 noindex=True, active="garage")

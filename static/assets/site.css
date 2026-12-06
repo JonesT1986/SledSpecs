@@ -322,3 +322,9 @@ table{border-collapse:collapse;width:100%}
 .cards.garage a{padding-right:76px}
 .installbox{max-width:72ch}
 @media (display-mode: standalone){.mast{padding-top:env(safe-area-inset-top)}}
+[hidden]{display:none!important}
+.ioshint{padding:12px 16px;border-left:4px solid var(--orange);background:#fff;max-width:60ch}
+.ioshint ol{margin:6px 0 6px 20px;padding:0}
+.ioshint.flash{animation:hintflash 1.2s ease-out 1}
+@keyframes hintflash{from{background:#ffe4d6}to{background:#fff}}
+@media (prefers-reduced-motion: reduce){.ioshint.flash{animation:none}}

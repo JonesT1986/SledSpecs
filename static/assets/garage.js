@@ -67,7 +67,13 @@
   // Install button (Android/Chrome) and iPhone hint
   var deferred = null, ib = document.getElementById("installBtn"), ios = document.getElementById("iosHint");
   var standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
-  window.addEventListener("beforeinstallprompt", function (ev) { ev.preventDefault(); deferred = ev; if (ib) ib.hidden = false; });
-  if (ib) ib.addEventListener("click", function () { if (!deferred) return; deferred.prompt(); deferred = null; ib.hidden = true; });
-  if (ios && !standalone && /iphone|ipad|ipod/i.test(navigator.userAgent)) ios.hidden = false;
+  var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  window.addEventListener("beforeinstallprompt", function (ev) { ev.preventDefault(); deferred = ev; if (ib && !standalone) ib.hidden = false; });
+  if (ib) ib.addEventListener("click", function () {
+    if (deferred) { deferred.prompt(); deferred = null; ib.hidden = true; return; }
+    if (ios) { ios.hidden = false; ios.classList.add("flash"); ios.scrollIntoView({ behavior: "smooth", block: "center" }); }
+  });
+  // iPhone/iPad can't be prompted by a website: the button shows the Add to Home Screen steps instead.
+  if (isIOS && !standalone && ib) { ib.hidden = false; ib.textContent = "How to install on iPhone"; }
+  if (standalone && ib) ib.hidden = true;
 })();
