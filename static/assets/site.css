@@ -328,3 +328,18 @@ table{border-collapse:collapse;width:100%}
 .ioshint.flash{animation:hintflash 1.2s ease-out 1}
 @keyframes hintflash{from{background:#ffe4d6}to{background:#fff}}
 @media (prefers-reduced-motion: reduce){.ioshint.flash{animation:none}}
+/* Dark mode: panels that used fixed light backgrounds */
+.ioshint{background:var(--paper);color:var(--ink)}
+@keyframes hintflash{from{background:var(--ice)}to{background:var(--paper)}}
+@media (prefers-color-scheme:dark){
+  .cards a{background:var(--paper);border-color:var(--line-2);color:var(--ink)}
+  .chip{background:var(--paper);border-color:var(--line-2);color:var(--ink)}
+  .modnote{background:var(--ice);border-left-color:var(--orange)}
+  .mimpact{background:#15301f;border-left-color:#5fbf58;color:var(--ink)}
+  .mclaims .tag{background:#4a2414;color:#ffc2a6}
+  .yearlist li{border-color:#fff}
+  .yearlist li[aria-current]{background:var(--orange);border-color:var(--orange)}
+  .yearlist li[aria-current] b{color:var(--navy) !important}
+  .parts-list a:hover,.parts-list a:focus-visible{background:var(--ice)}
+  .pressnote{background:#2f2810;color:#f3e3a6;border-left-color:#e0a400}
+}
