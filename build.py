@@ -365,7 +365,7 @@ def page(path, title, desc, body, *, jsonld=None, noindex=False, active=None, he
   <div class="wrap foot-in">
     <div>
       <img class="foot-logo" src="/assets/logo-dark.webp" alt="SledSpecs" width="157" height="28" loading="lazy">
-      <p>Factory snowmobile specs, belt and track fitment, gathered from manufacturer spec sheets and owner's manuals. Every figure names its source.</p>{('<p class="small">As an Amazon Associate, SledSpecs earns from qualifying purchases.</p>') if AMAZON_TAG else ''}
+      <p>Snowmobile specs, belt and track fitment, gathered from manufacturer spec sheets, owner's manuals and other named sources. Every sled page says where its figures came from.</p>{('<p class="small">As an Amazon Associate, SledSpecs earns from qualifying purchases.</p>') if AMAZON_TAG else ''}
     </div>
     <div>
       <h2>Brands</h2>
@@ -609,7 +609,7 @@ def line_page(line):
 {faq}
 {line_nav(brand)}"""
     return page(line["url"], fit_title(f"{full} Specs by Year ({years[-1]}-{years[0]}) | SledSpecs", f"{full} Specs by Year ({years[-1]}-{years[0]})", f"{full} Specs by Year"),
-                f"{full} specs for every year on file, {yr}: engines, horsepower, dry weight and track size for {len(ss)} versions, with the factory source.",
+                f"{full} specs for every year on file, {yr}: engines, horsepower, dry weight and track size for {len(ss)} versions, with sources.",
                 body, jsonld=graph(ORG, c_ld, itemlist(ss[:100], f"{full} specs"), faq_ld), active="brands")
 
 
@@ -646,13 +646,13 @@ def home(sleds):
         f'<a href="/snowmobiles/{slug(b)}/">{b}<span>{sum(1 for s in sleds if s["brand"] == b)}</span></a>' for b in BRANDS)
     hero = f"""<div class="wrap hero">
   <h1>Snowmobile specs, model by model</h1>
-  <p>Engine, horsepower, dry weight, track size and drive belt numbers for Ski-Doo, Polaris, Arctic Cat and Yamaha sleds, taken from factory spec sheets.</p>
+  <p>Engine, horsepower, dry weight, track size and drive belt numbers for Ski-Doo, Polaris, Arctic Cat and Yamaha sleds, with the source named on every sled page.</p>
   <form class="find" action="/search/" method="get" role="search">
     <label class="sr" for="q">Search sleds</label>
     <input id="q" name="q" type="search" placeholder="Try “Summit 165”, “850 RMK” or “3211216”" autocomplete="off">
     <button class="btn go" type="submit">Find specs</button>
   </form>
-  <p class="everyline"><b>Every snowmobile model ever built, in one place.</b> {len(sleds):,} sleds so far, from {min(s["year"] for s in sleds)} to {max(s["year"] for s in sleds)}, with more added every day. {missing_link()}</p>
+  <p class="everyline"><b>The goal: every snowmobile model ever built, in one place.</b> {len(sleds):,} sleds so far, from {min(s["year"] for s in sleds)} to {max(s["year"] for s in sleds)}, with more added every day. {missing_link()}</p>
   <div class="brandrow">{brands}</div>
   <p class="herocredit">Photo: <a href="https://commons.wikimedia.org/wiki/File:SnowmobilesYellowstone.jpg" rel="noopener">National Park Service</a>, public domain</p>
 </div>"""
@@ -660,7 +660,7 @@ def home(sleds):
                       for l in sorted(LINES.values(), key=lambda l: -len(l["sleds"]))[:32])
     faq, faq_ld = faq_block([
         ("Where do these snowmobile specs come from?",
-         "Each sled's figures come from the manufacturer's spec sheet, owner's manual or a dealer spec sheet. The source is named at the bottom of every model page, along with the date it was checked."),
+         "Mostly manufacturer spec sheets, owner's manuals and dealer spec data. Where a factory document hasn't been found yet, some older sleds use magazine coverage of the maker's launch, and their pages say so. The source is named at the bottom of every model page, along with the date it was checked."),
         ("Why do some sleds say horsepower is not published?",
          "Polaris and Yamaha don't publish horsepower for most of their sleds. Rather than guess, SledSpecs leaves the figure out and says so."),
         ("What does dry weight mean on a snowmobile?",
@@ -691,7 +691,7 @@ def home(sleds):
 {faq}"""
     ld = graph(ORG, WEBSITE, itemlist(picks, "Snowmobile specifications"), faq_ld)
     return page("/", "Snowmobile Specs: Engine, HP, Weight, Track & Belt | SledSpecs",
-                f"Factory snowmobile specs for {len(sleds)} sleds from Ski-Doo, Polaris, Arctic Cat and Yamaha: horsepower, dry weight, track size, fuel capacity and drive belt part numbers.",
+                f"Snowmobile specs for {len(sleds)} sleds from Ski-Doo, Polaris, Arctic Cat and Yamaha: horsepower, dry weight, track size, fuel capacity and drive belt part numbers.",
                 body, jsonld=ld, hero=hero)
 
 
@@ -699,7 +699,7 @@ def listing_page(path, h1, intro, sleds, title, desc, crumb_items, active=None):
     c_html, c_ld = crumbs(crumb_items)
     body = f"""{c_html}
 <section class="block"><h1 class="h1">{e(h1)}</h1><p class="lede">{intro}</p>
-{cat_table(sleds, "Factory figures.", table_id="cat")}</section>"""
+{cat_table(sleds, "Source named on each sled's page.", table_id="cat")}</section>"""
     return page(path, title, desc, body, jsonld=graph(ORG, c_ld, itemlist(sleds, h1)), active=active)
 
 
@@ -758,7 +758,7 @@ def year_page(brand, year, sleds):
     c_html, c_ld = crumbs([("Home", "/"), ("Snowmobiles", "/snowmobiles/"), (brand, f"/snowmobiles/{bslug}/"), (str(year), path)])
     body = f"""{c_html}
 <section class="block"><h1 class="h1">{e(h1)}</h1><p class="lede">{intro}</p>
-{cat_table(yy, "Factory figures.", filters=False, table_id="cat")}
+{cat_table(yy, "Source named on each sled's page.", filters=False, table_id="cat")}
 {year_nav(brand, ss, current=year)}</section>"""
     return page(path, f"{year} {brand} Snowmobile Specs: All {len(yy)} Models | SledSpecs",
                 f"{year} {brand} snowmobile specifications for {len(yy)} models: horsepower, dry weight, track size, fuel capacity and drive belt numbers.",
@@ -1138,7 +1138,7 @@ def model_page(s, sleds):
     if s["dry_weight_lb"]: bits.append(f"{n(s['dry_weight_lb'])} lb dry")
     if s["track"]: bits.append(f"{s['track']} track")
     if s["belt_pn"]: bits.append(f"belt {s['belt_pn']}")
-    desc = f"{nm} specs: " + ", ".join(bits) + ". Factory figures with source."
+    desc = f"{nm} specs: " + ", ".join(bits) + (". From launch coverage, not yet checked against a factory document." if press_sourced(s) else ". Source named on the page.")
     title_bits = "HP, Weight, Track" + (" & Belt" if s["belt_pn"] else "")
     return page(s["url"], fit_title(f"{nm} Specs: {title_bits} | SledSpecs", f"{nm} Specs: {title_bits}",
                                      f"{nm} Specs: HP, Weight, Track", f"{nm} Specs and Weight", f"{nm} Specs"), desc, body,
@@ -1226,7 +1226,7 @@ def parts_index(belts, plugs):
         return "<ul class=\"cols\">" + "".join(f'<li><a href="{fn(k)}">{e(k)}</a> <span class="small">({len(v)} sleds)</span></li>' for k, v in items) + "</ul>"
     c_html, c_ld = crumbs([("Home", "/"), ("Parts", "/parts/")])
     body = f"""{c_html}<section class="block prose"><h1 class="h1">Snowmobile part numbers: belts and spark plugs</h1>
-<p class="lede">Look up a factory drive belt or spark plug number and see every sled it fits. Every number is sourced from the manufacturer.</p>
+<p class="lede">Look up a factory drive belt or spark plug number and see every sled it fits. Sources are named on the sled pages.</p>
 <h2>Drive belts</h2>{lst(belts, belt_url, "belt")}
 <h2>Spark plugs</h2>{lst(plugs, plug_url, "plug")}</section>"""
     return page("/parts/", "Snowmobile Drive Belt & Spark Plug Part Numbers | SledSpecs",
@@ -1447,7 +1447,7 @@ def about_page(sleds, corrections):
     spot = (f"<h2>Spot a mistake?</h2><p><a href=\"{mailto('SledSpecs correction')}\">Email a correction</a> with a photo of the manual page or spec sheet. We'll update the sled and log the change here.</p>"
             if CONTACT_EMAIL else "")
     body = f"""{c_html}<section class="block prose"><h1 class="h1">How the data is gathered</h1>
-<p>Every sled starts from one document: the manufacturer's spec sheet, the owner's manual specifications chapter, or a dealer spec sheet for that exact model year. That source is named on the sled's page with the date it was last checked.</p>
+<p>We work from the manufacturer's spec sheet, the owner's manual specifications chapter, or dealer spec data for that exact model year wherever we can get them. Where we can't yet, some sleds, mostly older ones, use magazine coverage of the maker's launch along with parts and track fitment catalogues. Those pages carry a note saying they haven't been checked against a factory document. Every sled's page names its source and the date it was last checked.</p>
 <h2>What we don't do</h2>
 <p>We don't estimate. If Polaris or Yamaha doesn't publish horsepower, the page says so. If a belt number isn't in the manual we used, it's listed as not on file yet. Manufacturer documents stay with the manufacturer; SledSpecs publishes the facts from them in its own tables.</p>
 <h2>Sources used so far</h2><ul>{''.join(f'<li>{e(x)}</li>' for x in srcs)}</ul>
@@ -1535,7 +1535,7 @@ def main():
     write("/robots.txt", f"User-agent: *\nAllow: /\nDisallow: /compare/\nDisallow: /search/\n\nSitemap: {SITE}/sitemap.xml\n")
     write("/site.webmanifest", json.dumps({
         "name": "SledSpecs", "short_name": "SledSpecs", "id": "/", "start_url": "/?source=app", "scope": "/",
-        "description": "Factory snowmobile specs, belts and parts for every sled.",
+        "description": "Snowmobile specs, belts and parts, with sources.",
         "display": "standalone", "background_color": "#0a1f32", "theme_color": "#0a1f32",
         "icons": [{"src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png"},
                   {"src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png"},
