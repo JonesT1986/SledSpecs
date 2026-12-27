@@ -58,11 +58,6 @@
       "permanent": true
     },
     {
-      "source": "/snowmobiles/arctic-cat/1997-zr-580-efi/",
-      "destination": "/snowmobiles/arctic-cat/",
-      "permanent": true
-    },
-    {
       "source": "/snowmobiles/polaris/2022-pro-rmk-axys-850-pro-rmk-axys-155-2-75/",
       "destination": "/snowmobiles/polaris/2022-850-pro-rmk-axys-155-2-75/",
       "permanent": true

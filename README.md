@@ -20,3 +20,8 @@ The build warns about duplicate ids, unknown brands or types, and sleds with no 
 ## Settings
 - Contact address for "Send a correction" links: set the `SLEDSPECS_CONTACT_EMAIL` environment variable in Vercel (Project Settings > Environment Variables). Until it's set, the correction links are hidden.
 - Any `*.vercel.app` address sends a noindex header, so only sledspecs.com gets indexed.
+
+## What goes to Google
+- Model-line pages (`/snowmobiles/ski-doo/freeride/`) build themselves for any line with 8+ sleds over 3+ years.
+- A sled page is indexable once it has horsepower, dry weight or a belt number, or at least 5 spec figures in all. Thinner sleds stay on the site with `noindex` and are left out of the sitemap. Add a figure to `data/sleds.csv` and the page returns by itself. The rule is `indexable()` in `build.py`.
+- Sitemap dates come from each sled's `checked` date, so only change `checked` when the figures were really checked.
