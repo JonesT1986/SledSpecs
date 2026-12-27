@@ -491,8 +491,132 @@ ORG = {"@type": "Organization", "@id": SITE + "/#org", "name": SITE_NAME, "url":
        "logo": SITE + "/assets/icon-192.png"}
 WEBSITE = {"@type": "WebSite", "@id": SITE + "/#site", "name": SITE_NAME, "url": SITE + "/",
            "publisher": {"@id": SITE + "/#org"},
-           "potentialAction": {"@type": "SearchAction", "target": SITE + "/?q={search_term_string}",
+           "potentialAction": {"@type": "SearchAction", "target": SITE + "/search/?q={search_term_string}",
                                "query-input": "required name=search_term_string"}}
+
+
+# ---------------------------------------------------------------- what goes to Google
+# A sled page is offered to Google once it answers something people search for: at least one of horsepower,
+# dry weight or belt number, or enough of the rest of the sheet to stand on its own. Thinner sleds stay on the
+# site (search, year and model-line pages, garage) with noindex, and come back by themselves once figures are added.
+KEY_FIGURES = ("hp", "dry_weight_lb", "belt_pn")
+SHEET_FIGURES = ("cc", "hp", "dry_weight_lb", "track_length_in", "track_width_in", "lug_in", "fuel_gal", "length_in",
+                 "belt_pn", "starter", "clutch", "sprocket_pitch_in")
+SHEET_MIN = 5
+
+
+def indexable(s):
+    if not s["cc"]:
+        return False
+    return any(s[k] for k in KEY_FIGURES) or sum(1 for k in SHEET_FIGURES if s[k]) >= SHEET_MIN
+
+
+# ---------------------------------------------------------------- model lines (Summit, Indy, ZR ...)
+LINE_MIN_SLEDS, LINE_MIN_YEARS = 8, 3
+# first words that aren't a model line by themselves
+NOT_A_LINE = {"el", "long", "turbo", "super", "trail", "mountain", "mini", "sno", "lite", "sport", "classic", "t"}
+LINES = {}      # (brand, key) -> {"name", "url", "sleds"}
+
+
+def line_key(s):
+    return (s["brand"], family(s).lower())
+
+
+def build_lines(sleds):
+    groups = collections.defaultdict(list)
+    for s in sleds:
+        groups[line_key(s)].append(s)
+    for (brand, fam), ss in groups.items():
+        if not fam or fam in NOT_A_LINE or len(ss) < LINE_MIN_SLEDS or len({s["year"] for s in ss}) < LINE_MIN_YEARS:
+            continue
+        name = collections.Counter(family(s) for s in ss).most_common(1)[0][0]
+        if not slug(name):
+            continue
+        LINES[(brand, fam)] = {"brand": brand, "name": name, "url": f"/snowmobiles/{slug(brand)}/{slug(name)}/", "sleds": ss}
+    urls = [l["url"] for l in LINES.values()]
+    assert len(urls) == len(set(urls)), "two model lines share an address"
+
+
+def lines_of(brand):
+    return sorted((l for l in LINES.values() if l["brand"] == brand), key=lambda l: -len(l["sleds"]))
+
+
+def line_nav(brand, limit=None):
+    ls = lines_of(brand)[:limit]
+    if not ls:
+        return ""
+    li = "".join(f'<li><a href="{l["url"]}" title="{len(l["sleds"])} versions">{e(l["name"])}</a></li>' for l in ls)
+    return f'<nav class="years" aria-label="{e(brand)} models"><h2>{e(brand)} sleds by model</h2><ul class="yearlist">{li}</ul></nav>'
+
+
+def span(vals, unit=""):
+    vals = sorted({v for v in vals if v})
+    if not vals:
+        return "—"
+    return (n(vals[0]) if len(vals) == 1 else f"{n(vals[0])} to {n(vals[-1])}") + unit
+
+
+def line_page(line):
+    brand, name, ss = line["brand"], line["name"], line["sleds"]
+    bslug, full = slug(brand), f"{brand} {name}"
+    years = sorted({s["year"] for s in ss}, reverse=True)
+    yr = f"{years[-1]} to {years[0]}"
+    by_year = {y: sorted((s for s in ss if s["year"] == y), key=lambda s: (s["cc"] or 0, s["model"])) for y in years}
+    ccs = sorted({s["cc"] for s in ss if s["cc"]})
+    tracks = sorted({s["track_length_in"] for s in ss if s["track_length_in"]})
+    weighed = [s for s in ss if s["dry_weight_lb"]]
+    powered = [s for s in ss if s["hp"]]
+    intro = f"{e(full)} specs for {len(ss)} versions from {yr}"
+    if ccs:
+        intro += f", with engines from {n(ccs[0])} to {n(ccs[-1])} cc" if len(ccs) > 1 else f", all {n(ccs[0])} cc"
+    if tracks:
+        intro += f" and tracks from {n(tracks[0])} to {n(tracks[-1])} inches" if len(tracks) > 1 else f" and a {n(tracks[0])} inch track"
+    intro += ". Find your year below, then open your version for its full spec sheet and source."
+    rows = "".join(
+        f'<tr><th scope="row"><a href="#y{y}">{y}</a></th><td>{e(", ".join(sorted({s["engine"] for s in v if s["engine"]})) or "—")}</td>'
+        f'<td>{span([s["track_length_in"] for s in v], " in")}</td><td>{span([s["dry_weight_lb"] for s in v], " lb")}</td>'
+        f'<td>{span([s["hp"] for s in v], " hp")}</td></tr>' for y, v in by_year.items())
+    table = (f'<div class="sheet"><table class="spec linespec"><caption>{e(full)} by model year. A dash means the figure is not in the sources on file.</caption>'
+             f'<thead><tr><th scope="col">Year</th><th scope="col">Engines</th><th scope="col">Track length</th><th scope="col">Dry weight</th><th scope="col">Horsepower</th></tr></thead>'
+             f'<tbody>{rows}</tbody></table></div>')
+
+    def item(s):
+        bits = [x for x in ((n(s["cc"]) + " cc") if s["cc"] else None, f'{n(s["hp"])} hp' if s["hp"] else None,
+                            f'{n(s["dry_weight_lb"])} lb' if s["dry_weight_lb"] else None, s["track"],
+                            f'belt {s["belt_pn"]}' if s["belt_pn"] else None) if x]
+        return f'<li><a href="{s["url"]}">{e(s["full"])}</a> <span class="small">{e(", ".join(bits))}</span></li>'
+    versions = "".join(f'<h3 id="y{y}">{y} {e(full)}</h3><ul class="linelist">{"".join(item(s) for s in v)}</ul>' for y, v in by_year.items())
+    qas = [(f"What years are {full} specs on file for?", f"{len(years)} model years between {years[-1]} and {years[0]}: {', '.join(str(y) for y in sorted(years))}.")]
+    if weighed:
+        lo = min(weighed, key=lambda s: s["dry_weight_lb"]); hi = max(weighed, key=lambda s: s["dry_weight_lb"])
+        qas.append((f"How much does a {full} weigh?",
+                    f'Published dry weights on file run from {n(lo["dry_weight_lb"])} lb (<a href="{lo["url"]}">{e(lo["full"])}</a>) to {n(hi["dry_weight_lb"])} lb '
+                    f'(<a href="{hi["url"]}">{e(hi["full"])}</a>). Dry weight leaves out fuel and oil. {len(weighed)} of {len(ss)} versions have a published weight.'))
+    if powered:
+        hi = max(powered, key=lambda s: s["hp"])
+        qas.append((f"How much horsepower does a {full} have?",
+                    f'The highest published figure on file is {n(hi["hp"])} hp, for the <a href="{hi["url"]}">{e(hi["full"])}</a>. {len(powered)} of {len(ss)} versions have a published figure.'))
+    if tracks:
+        qas.append((f"What track lengths did the {full} come with?", f"{', '.join(n(x) for x in tracks)} inches, depending on year and version."))
+    faq, faq_ld = faq_block(qas, f"{full} questions")
+    c_html, c_ld = crumbs([("Home", "/"), ("Snowmobiles", "/snowmobiles/"), (brand, f"/snowmobiles/{bslug}/"), (name, line["url"])])
+    body = f"""{c_html}
+<section class="block"><h1 class="h1">{e(full)} specs by year</h1><p class="lede">{intro}</p>
+{table}
+<h2>Every {e(full)} on file</h2>
+{versions}
+</section>
+{faq}
+{line_nav(brand)}"""
+    return page(line["url"], fit_title(f"{full} Specs by Year ({years[-1]}-{years[0]}) | SledSpecs", f"{full} Specs by Year ({years[-1]}-{years[0]})", f"{full} Specs by Year"),
+                f"{full} specs for every year on file, {yr}: engines, horsepower, dry weight and track size for {len(ss)} versions, with the factory source.",
+                body, jsonld=graph(ORG, c_ld, itemlist(ss[:100], f"{full} specs"), faq_ld), active="brands")
+
+
+def newest(dates, default):
+    """Latest date a page's data was checked: an honest lastmod for list pages."""
+    ds = [d for d in dates if d]
+    return max(ds) if ds else default
 
 
 def types_list(sleds):
@@ -532,6 +656,8 @@ def home(sleds):
   <div class="brandrow">{brands}</div>
   <p class="herocredit">Photo: <a href="https://commons.wikimedia.org/wiki/File:SnowmobilesYellowstone.jpg" rel="noopener">National Park Service</a>, public domain</p>
 </div>"""
+    popular = "".join(f'<li><a href="{l["url"]}">{e(l["brand"])} {e(l["name"])}</a></li>'
+                      for l in sorted(LINES.values(), key=lambda l: -len(l["sleds"]))[:32])
     faq, faq_ld = faq_block([
         ("Where do these snowmobile specs come from?",
          "Each sled's figures come from the manufacturer's spec sheet, owner's manual or a dealer spec sheet. The source is named at the bottom of every model page, along with the date it was checked."),
@@ -554,6 +680,10 @@ def home(sleds):
   <ul class="cards" id="sledCards">{cards}</ul>
   <p class="more"><a class="btn go" href="/snowmobiles/">Browse all {len(sleds):,} sleds by brand</a> or search above for any model, engine size or belt number.</p>
 </section>
+<section class="block">
+  <h2>Find your sled by model</h2>
+  <ul class="yearlist">{popular}</ul>
+</section>
 <section class="block two">
   <div><h2>Standouts</h2><ul class="leaders">{leaders}</ul></div>
   <div><h2>Browse by type</h2><ul class="types">{types_list(sleds)}</ul></div>
@@ -573,6 +703,20 @@ def listing_page(path, h1, intro, sleds, title, desc, crumb_items, active=None):
     return page(path, title, desc, body, jsonld=graph(ORG, c_ld, itemlist(sleds, h1)), active=active)
 
 
+LIST_MAX = 250
+
+
+def recent(ss):
+    """Newest whole model years, up to about LIST_MAX sleds, so list pages stay small enough to load and crawl."""
+    out = []
+    for y in sorted({s["year"] for s in ss}, reverse=True):
+        yy = [s for s in ss if s["year"] == y]
+        if out and len(out) + len(yy) > LIST_MAX:
+            break
+        out += yy
+    return out
+
+
 def brand_page(brand, sleds):
     ss = [s for s in sleds if s["brand"] == brand]
     years = sorted({s["year"] for s in ss})
@@ -580,8 +724,10 @@ def brand_page(brand, sleds):
     types = sorted({s["category"] for s in ss}, key=TYPES.index)
     intro = (f"{len(ss)} {brand} {'sled' if len(ss) == 1 else 'sleds'} from {yr}, covering "
              f"{', '.join(t.lower() for t in types)} models. Open any sled for its full spec sheet, belt number and source.")
-    intro += "</p>" + year_nav(brand, ss) + "<p class=\"lede\">Or filter the full list below."
-    return listing_page(f"/snowmobiles/{slug(brand)}/", f"{brand} snowmobile specs", intro, ss,
+    shown = recent(ss)
+    intro += "</p>" + line_nav(brand) + year_nav(brand, ss) + (
+        f'<p class="lede">The {len(shown)} newest are below. For older sleds pick a model or year above, or <a href="/search/">search all {len(sleds):,} sleds</a>.')
+    return listing_page(f"/snowmobiles/{slug(brand)}/", f"{brand} snowmobile specs", intro, shown,
                         f"{brand} Snowmobile Specs ({yr}) | SledSpecs",
                         f"{brand} snowmobile specifications {yr}: horsepower, dry weight, track size, fuel capacity and drive belt numbers for {len(ss)} models.",
                         [("Home", "/"), ("Snowmobiles", "/snowmobiles/"), (brand, f"/snowmobiles/{slug(brand)}/")], "brands")
@@ -621,8 +767,12 @@ def year_page(brand, year, sleds):
 
 def type_page(t, sleds):
     ss = [s for s in sleds if s["category"] == t]
-    intro = f"{e(TYPE_BLURB[t])} {len(ss)} {'sled' if len(ss) == 1 else 'sleds'} listed."
-    return listing_page(f"/snowmobiles/type/{slug(t)}/", f"{t} snowmobile specs", intro, ss,
+    shown = recent(ss)
+    intro = f"{e(TYPE_BLURB[t])} {len(ss)} {'sled' if len(ss) == 1 else 'sleds'} on file."
+    if len(shown) < len(ss):
+        intro += (f' The {len(shown)} newest are below. For older ones, browse by brand and year ('
+                  + ", ".join(f'<a href="/snowmobiles/{slug(b)}/">{b}</a>' for b in BRANDS) + ') or <a href="/search/">search</a>.')
+    return listing_page(f"/snowmobiles/type/{slug(t)}/", f"{t} snowmobile specs", intro, shown,
                         f"{t} Snowmobile Specs Compared | SledSpecs",
                         f"Compare {t.lower()} snowmobiles side by side: engine, horsepower, dry weight, track length and fuel capacity.",
                         [("Home", "/"), ("Snowmobiles", "/snowmobiles/"), (f"{t} sleds", f"/snowmobiles/type/{slug(t)}/")], "brands")
@@ -915,6 +1065,10 @@ def model_page(s, sleds):
                         "engine": s.get("engine") or "", "track": s.get("track") or "", "belt": s.get("belt_pn") or ""})
     s["_gbtn"] = f'<button class="btn ghost small garagebtn" type="button" data-garage="{e(gdata)}" aria-pressed="false">Save to My Garage</button>'
     side += f'<button class="btn go wide" type="button" data-compare="{s["key"]}" aria-pressed="false">Add to compare</button>'
+    line = LINES.get(line_key(s))
+    if line:
+        side += (f'<div class="rel"><h2>{e(s["brand"])} {e(line["name"])}, every year</h2>'
+                 f'<p><a href="{line["url"]}">{e(s["brand"])} {e(line["name"])} specs by year</a></p></div>')
     if VS.get(s["key"]):
         side += '<div class="rel"><h2>Compare with rivals</h2><ul>' + "".join(
             f'<li><a href="{u}">vs {e(x["brand"])} {e(x["model"])}</a></li>' for x, u in VS[s["key"]]) + "</ul></div>"
@@ -989,7 +1143,7 @@ def model_page(s, sleds):
     return page(s["url"], fit_title(f"{nm} Specs: {title_bits} | SledSpecs", f"{nm} Specs: {title_bits}",
                                      f"{nm} Specs: HP, Weight, Track", f"{nm} Specs and Weight", f"{nm} Specs"), desc, body,
                 jsonld=graph(ORG, c_ld, {"@type": "WebPage", "@id": SITE + s["url"], "url": SITE + s["url"], "name": f"{nm} specs",
-                                         "description": desc, "about": {"@type": "Thing", "name": nm}}, faq_ld), active="brands")
+                                         "description": desc, "about": {"@type": "Thing", "name": nm}}, faq_ld), active="brands", noindex=not indexable(s))
 
 
 def belt_page(sleds):
@@ -1325,39 +1479,46 @@ def write(path, content):
 def main():
     sleds = load()
     corrections = load_corrections()
+    build_lines(sleds)
     if os.path.exists(DIST):
         shutil.rmtree(DIST)
     shutil.copytree(os.path.join(ROOT, "static"), DIST)
     shutil.copy(os.path.join(DIST, "assets", "favicon.ico"), os.path.join(DIST, "favicon.ico"))
 
-    urls = [("/", TODAY), ("/snowmobiles/", TODAY), ("/belt-finder/", TODAY), ("/about/", TODAY)]
+    latest = newest([s["checked"] for s in sleds], TODAY)
+    news_day = newest([r.get("date") for r in load_news()], TODAY)
+    urls = [("/", news_day), ("/snowmobiles/", latest), ("/belt-finder/", latest), ("/about/", latest)]
     write("/", home(sleds))
     write("/snowmobiles/", all_brands_page(sleds))
     for b in BRANDS:
         if any(s["brand"] == b for s in sleds):
-            write(f"/snowmobiles/{slug(b)}/", brand_page(b, sleds)); urls.append((f"/snowmobiles/{slug(b)}/", TODAY))
+            write(f"/snowmobiles/{slug(b)}/", brand_page(b, sleds)); urls.append((f"/snowmobiles/{slug(b)}/", newest([s["checked"] for s in sleds if s["brand"] == b], TODAY)))
             for y in sorted({s["year"] for s in sleds if s["brand"] == b}):
-                write(year_url(slug(b), y), year_page(b, y, sleds)); urls.append((year_url(slug(b), y), TODAY))
+                write(year_url(slug(b), y), year_page(b, y, sleds)); urls.append((year_url(slug(b), y), newest([s["checked"] for s in sleds if s["brand"] == b and s["year"] == y], TODAY)))
+    for l in LINES.values():
+        write(l["url"], line_page(l)); urls.append((l["url"], newest([s["checked"] for s in l["sleds"]], TODAY)))
     for t in TYPES:
         if any(s["category"] == t for s in sleds):
-            write(f"/snowmobiles/type/{slug(t)}/", type_page(t, sleds)); urls.append((f"/snowmobiles/type/{slug(t)}/", TODAY))
+            write(f"/snowmobiles/type/{slug(t)}/", type_page(t, sleds)); urls.append((f"/snowmobiles/type/{slug(t)}/", newest([s["checked"] for s in sleds if s["category"] == t], TODAY)))
     for a, c in vs_pairs(sleds):
         VS.setdefault(a["key"], []).append((c, vs_url(a, c))); VS.setdefault(c["key"], []).append((a, vs_url(a, c)))
     for s in sleds:
-        write(s["url"], model_page(s, sleds)); urls.append((s["url"], s["checked"] or TODAY))
+        write(s["url"], model_page(s, sleds))
+        if indexable(s):
+            urls.append((s["url"], s["checked"] or TODAY))
     write("/belt-finder/", belt_page(sleds))
     belts, plugs = part_groups(sleds)
     for pn, g in belts.items():
-        u, html_ = part_page("belt", pn, g); write(u, html_); urls.append((u, TODAY))
+        u, html_ = part_page("belt", pn, g); write(u, html_); urls.append((u, latest))
     for pl, g in plugs.items():
-        u, html_ = part_page("plug", pl, g); write(u, html_); urls.append((u, TODAY))
-    write("/parts/", parts_index(belts, plugs)); urls.append(("/parts/", TODAY))
+        u, html_ = part_page("plug", pl, g); write(u, html_); urls.append((u, latest))
+    write("/parts/", parts_index(belts, plugs)); urls.append(("/parts/", latest))
     pairs = vs_pairs(sleds)
     for a, c in pairs:
-        u, html_ = vs_page(a, c); write(u, html_); urls.append((u, TODAY))
-    write("/vs/", vs_index(pairs)); urls.append(("/vs/", TODAY))
+        u, html_ = vs_page(a, c); write(u, html_); urls.append((u, latest))
+    write("/vs/", vs_index(pairs)); urls.append(("/vs/", latest))
     write("/compare/", compare_page())
-    write("/news/", news_page(load_news())); urls.append(("/news/", TODAY))
+    write("/news/", news_page(load_news())); urls.append(("/news/", news_day))
     write("/search/", search_page())
     write("/garage/", garage_page())
     write("/offline/", offline_page())
@@ -1389,6 +1550,8 @@ def main():
         json.dump(HELD, fh, indent=1)
     if HELD:
         print(f"held back {len(HELD)} sled(s) until confirmed (see data/holds.csv and .held.json)")
+    thin = sum(1 for s in sleds if not indexable(s))
+    print(f"{len(LINES)} model-line pages; {thin} sleds noindexed until more figures are added")
     print(f"built {len(urls)} indexable pages for {len(sleds)} sleds -> dist/")
 
 
